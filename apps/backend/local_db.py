@@ -2,6 +2,7 @@
 
 import os
 import sys
+from pathlib import Path
 from uuid import uuid4
 
 import psycopg
@@ -35,16 +36,13 @@ def main(test: bool) -> None:
                     db.execute(
                         "CREATE TABLE auth.sessions(id uuid PRIMARY KEY, user_id uuid, not_after timestamptz)"
                     )
-                db.execute("GRANT USAGE ON SCHEMA auth TO rr_migrator")
+                # Retire the former direct lookup permissions in local Compose.
+                db.execute("DROP POLICY IF EXISTS rr_session_lookup ON auth.sessions")
                 db.execute(
-                    "GRANT SELECT(id,user_id,not_after) ON auth.sessions TO rr_migrator"
+                    "REVOKE SELECT(id,user_id,not_after) ON auth.sessions FROM rr_migrator"
                 )
-                if not db.execute(
-                    "SELECT 1 FROM pg_policies WHERE schemaname='auth' AND tablename='sessions' AND policyname='rr_session_lookup'"
-                ).fetchone():
-                    db.execute(
-                        "CREATE POLICY rr_session_lookup ON auth.sessions FOR SELECT TO rr_migrator USING (true)"
-                    )
+                db.execute("REVOKE USAGE ON SCHEMA auth FROM rr_migrator")
+                db.execute(Path("session_guard.sql").read_text())
             os.environ["MIGRATION_DATABASE_URL"] = (
                 url.replace("postgresql:", "postgresql+psycopg:") + name
             )

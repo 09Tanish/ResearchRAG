@@ -17,9 +17,14 @@ separate randomly generated passwords through secure administration.
 
 - researchrag is the LOGIN runtime role without elevated privileges, ownership,
   inherited application roles or BYPASSRLS.
-- rr_migrator is NOLOGIN and owns schema rr. Grant USAGE on auth and only SELECT
-  on auth.sessions columns id, user_id and not_after. Ensure a SELECT policy for
-  rr_migrator when required. Never disable RLS to make this work.
+- rr_migrator is NOLOGIN and owns schema rr.
+  Before Alembic, provision the private predicate from
+  [session_guard.sql](../apps/backend/session_guard.sql) as postgres in a transaction.
+  Use a fresh private rr_auth schema. Revoke schema and function access from
+  anon, authenticated, service_role, researchrag and rr_release before commit.
+  Only rr_migrator should have USAGE and EXECUTE among these application roles.
+  Keep rr_auth outside the Data API. Never change policies on auth.sessions.
+  If already provisioned, verify owner, search path and permissions instead of rerunning.
 - rr_release is a dedicated LOGIN with permission to SET ROLE rr_migrator.
   Use a direct connection or session pooler. Check the active role, TLS certificate
   verification and extension visibility before running Alembic. Stop if provider
@@ -77,3 +82,17 @@ Run make setup, make security, make dev and make test-browser. Run
 Run `bash scripts/build-images.sh` then `bash scripts/smoke-images.sh` for
 non-root production container startup with disposable configuration. The standalone
 web container provides a local packaging check. Vercel uses its native Next.js build.
+
+## Read-only Supabase verification before migration
+
+In GitHub Settings → Environments, create `supabase-check` and restrict deployments
+to the selected branch `main`. Save the raw passwords as environment secrets
+`RR_RUNTIME_PASSWORD` (researchrag) and `RR_RELEASE_PASSWORD` (rr_release).
+Use separate passwords. Never use the postgres login. The checker targets the
+tan09 session pooler in Ireland. Review the destination before changing projects.
+
+In Actions choose **Verify Supabase logins**, then **Run workflow** on main.
+Each step gets only its own password. The script checks TLS identity, PostgreSQL
+privileges, pgvector and the private session predicate in read-only transactions.
+No schema is applied. Remove the two temporary secrets after verification.
+The separate ResearchRAG release workflow can deploy production services.

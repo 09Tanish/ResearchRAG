@@ -343,3 +343,28 @@ def test_private_grant_blocked_in_database(actors: Actors) -> None:
             "INSERT INTO rr.document_permissions(user_id,workspace_id,document_id,permission) SELECT %s,workspace_id,id,'read' FROM rr.documents WHERE title='secret'",
             (c,),
         )
+
+
+def test_private_session_guard() -> None:
+    subject, sid = uuid4(), uuid4()
+    with psycopg.connect(os.environ["RR_TEST_ADMIN"]) as db:
+        db.execute(
+            "INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,now())",
+            (sid, subject),
+        )
+        assert db.execute(
+            "SELECT has_any_column_privilege('rr_migrator','auth.sessions','SELECT')"
+        ).fetchone() == (False,)
+        db.execute("SET LOCAL ROLE rr_migrator")
+        assert db.execute(
+            "SELECT rr_auth.session_is_active(%s,%s),rr_auth.session_is_active(NULL,NULL)",
+            (subject, sid),
+        ).fetchone() == (False, False)
+        assert db.execute(
+            "SELECT rr.resolve_actor(%s,%s)", (subject, sid)
+        ).fetchone() == (None,)
+    with (
+        psycopg.connect(os.environ["RR_TEST_APP"]) as app,
+        pytest.raises(psycopg.errors.InsufficientPrivilege),
+    ):
+        app.execute("SELECT rr_auth.session_is_active(NULL,NULL)")

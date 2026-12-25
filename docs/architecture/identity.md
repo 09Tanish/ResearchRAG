@@ -21,10 +21,11 @@ uses HS256 with a generated secret. The token header never selects the algorithm
 Do not switch identity providers in an existing database without migrating
 profile subjects. The database assumes one trusted issuer.
 
-Migration 0006 expects GoTrue in the same database. The migrator needs USAGE
-on auth and SELECT on only auth.sessions(id,user_id,not_after), including a
-SELECT policy for that role when RLS is enabled. Verify managed-provider support
-before deployment. The API role has no direct privileges on auth.sessions.
+Revision 0010 replaces the original direct session query with the private
+rr_auth.session_is_active(subject_id, sid) predicate. Provision it before upgrading.
+Only rr_migrator needs execution rights. Keep both application roles away from
+auth.sessions. Downgrading to 0009 restores a query that requires direct access
+and will break authentication on managed Supabase.
 rr.resolve_actor checks the session ID, subject and session end before creating
 or returning a profile. The API sets the actor transaction-locally with no
 workspace selected. Future workspace endpoints must bind a workspace inside
