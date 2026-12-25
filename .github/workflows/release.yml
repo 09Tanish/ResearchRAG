@@ -12,6 +12,8 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    env:
+      COMPOSE_PROJECT_NAME: researchrag
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -33,11 +35,23 @@ jobs:
           python -m unittest discover -s scripts -p 'test_*.py'
           bash scripts/build-images.sh
           bash scripts/smoke-images.sh
-      - run: |
+      - name: Migrate local GoTrue database
+        run: make migrate
+      - name: Build development services
+        run: |
+          for service in web backend; do
+            image=$service
+            if [ "$service" = backend ]; then image=api; fi
+            docker build --target development --secret id=ca,src=/etc/ssl/certs/ca-certificates.crt \
+              -t "researchrag-$image:latest" -f "apps/$service/Dockerfile" .
+          done
+      - name: Start development services
+        run: docker compose --env-file .local.env up --no-build --wait
+      - name: Browser journeys
+        run: |
           mkdir -p "$RUNNER_TEMP/bin"
           ln -s "$(command -v google-chrome)" "$RUNNER_TEMP/bin/chromium"
           export PATH="$RUNNER_TEMP/bin:$PATH"
-          make dev
           make test-browser
       - if: always()
         run: |
