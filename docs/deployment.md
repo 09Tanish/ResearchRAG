@@ -1,0 +1,79 @@
+# Production release
+
+Use GitHub Actions, Vercel, Render and one Supabase project per environment.
+The public Next.js application calls Render and Supabase from its server.
+Only the API holds runtime database credentials. No production account is needed
+to run pull request checks. Check provider limits and Vercel Hobby eligibility
+before use. A sleeping Render instance can exceed the web request timeout.
+Warm it through readiness before demos. Free services offer no uptime guarantee.
+
+## Prepare Supabase
+
+Use a new project. Enable pgvector and ensure both database roles can resolve
+the extension schema. Keep rr outside the exposed Data API schemas. Follow
+[database prerequisites](../apps/backend/migrations/README) and
+[session requirements](architecture/identity.md). Provision these roles with
+separate randomly generated passwords through secure administration.
+
+- researchrag is the LOGIN runtime role without elevated privileges, ownership,
+  inherited application roles or BYPASSRLS.
+- rr_migrator is NOLOGIN and owns schema rr. Grant USAGE on auth and only SELECT
+  on auth.sessions columns id, user_id and not_after. Ensure a SELECT policy for
+  rr_migrator when required. Never disable RLS to make this work.
+- rr_release is a dedicated LOGIN with permission to SET ROLE rr_migrator.
+  Use a direct connection or session pooler. Check the active role, TLS certificate
+  verification and extension visibility before running Alembic. Stop if provider
+  ownership rules prevent the required grants or policy.
+
+Use ES256 signing with the matching P-256 public PEM, a publishable key and
+confirmation and recovery email templates containing {{ .Token }}. Configure the
+canonical HTTPS site URL and SMTP. Never send a private signing key to either app.
+
+## Configure hosts
+
+Import render.yaml as a Blueprint in Render. Keep automatic deployments off.
+The first provisioning build can precede migrations and fail readiness. Apply
+the initial schema with the release role before exposing traffic. Set values
+through the dashboard. RESEARCHRAG_DATABASE_URL uses postgresql+asyncpg,
+the researchrag login, URL-encoded password and ?ssl=verify-full. Set both
+RESEARCHRAG_AUTH_URL and RESEARCHRAG_JWT_ISSUER to the project's HTTPS origin
+plus /auth/v1. Set RESEARCHRAG_AUTH_API_KEY to the sb_publishable_ key and
+RESEARCHRAG_JWT_PUBLIC_KEY to the multiline public PEM. The readiness probe
+checks PostgreSQL, pgvector, audit table access and the Auth gateway.
+
+Link Vercel to this repository with project root apps/web, files outside root
+enabled for workspace resolution and Node 24. Use pnpm from the root packageManager
+field. Confirm Git auto-deploy is disabled per vercel.json. Set APP_ORIGIN to
+the canonical web origin and API_URL to Render's origin, both HTTPS without
+trailing slashes. AUTH_URL and AUTH_API_KEY match the API's Auth URL and publishable
+key. Keep these server-side. Never prefix credentials with NEXT_PUBLIC_.
+
+## Release and recovery
+
+1. Require the verify job on main. Create a GitHub production environment restricted
+   to main with required reviewers and prevent self-review. Protect workflow edits.
+   Store secrets MIGRATION_DATABASE_URL, RENDER_TOKEN and VERCEL_TOKEN only there.
+   Use a postgresql+psycopg URL for rr_release ending in
+   ?sslmode=verify-full&sslrootcert=system with a publicly trusted server certificate.
+   Set environment variables RENDER_SERVICE_ID, VERCEL_TEAM_ID, VERCEL_PROJECT_ID,
+   API_URL and APP_ORIGIN. Scope provider access to the intended projects.
+2. Confirm a restorable database backup and backward-compatible migrations.
+   Dispatch ResearchRAG on main. Verify reruns all checks. Approve the exact SHA.
+   The release checks inputs, upgrades Alembic, requests that commit on Render,
+   waits for readiness, then deploys the same source to Vercel and checks the home page.
+   Provider builds use the selected source commit. They rebuild dependencies from locks.
+3. Confirm provider commit IDs, /health/ready, anonymous 401 on /api/v1/me,
+   OTP login, Secure HttpOnly cookies, two-account isolation and logout using
+   dedicated test identities. Never run the local Mailpit suite against production.
+4. On failure inspect provider status before retrying. Restore the previous Vercel
+   production deployment and Render release as needed. Keep additive migrations
+   in place. Use a reviewed forward fix or tested backup restore for data changes.
+   Rotate exposed secrets at their source and update the affected environment.
+
+## Local rehearsal
+
+Run make setup, make security, make dev and make test-browser. Run
+`python -m unittest discover -s scripts -p 'test_*.py'` for mocked provider tests.
+Run `bash scripts/build-images.sh` then `bash scripts/smoke-images.sh` for
+non-root production container startup with disposable configuration. The standalone
+web container provides a local packaging check. Vercel uses its native Next.js build.

@@ -1,0 +1,92 @@
+name: ResearchRAG
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - run: |
+          npm install --global pnpm@11.25.0
+          python -m pip install uv==0.13.9
+          make setup
+      - run: make security
+      - run: |
+          python -m unittest discover -s scripts -p 'test_*.py'
+          bash scripts/build-images.sh
+          bash scripts/smoke-images.sh
+      - run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          ln -s "$(command -v google-chrome)" "$RUNNER_TEMP/bin/chromium"
+          export PATH="$RUNNER_TEMP/bin:$PATH"
+          make dev
+          make test-browser
+      - if: always()
+        run: |
+          if test -f .local.env; then
+            docker compose --env-file .local.env down --volumes
+          fi
+  deploy:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    environment: production
+    concurrency: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - run: |
+          python -m pip install uv==0.13.9
+          uv sync --directory apps/backend --locked --no-dev
+      - name: Check protected environment
+        run: python scripts/release.py check
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          RENDER_TOKEN: ${{ secrets.RENDER_TOKEN }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          VERCEL_TEAM_ID: ${{ vars.VERCEL_TEAM_ID }}
+          API_URL: ${{ vars.API_URL }}
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+      - name: Apply backward-compatible migrations
+        working-directory: apps/backend
+        run: .venv/bin/alembic upgrade head
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+      - name: Roll out API
+        run: python scripts/release.py api
+        env:
+          RENDER_TOKEN: ${{ secrets.RENDER_TOKEN }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+          API_URL: ${{ vars.API_URL }}
+      - name: Roll out frontend
+        run: python scripts/release.py web
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          VERCEL_TEAM_ID: ${{ vars.VERCEL_TEAM_ID }}
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}

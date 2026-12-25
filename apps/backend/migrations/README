@@ -1,0 +1,38 @@
+Database foundation
+
+The rr schema is separate from Supabase auth. Run make migrate from the root.
+Local bootstrap uses the Compose admin login only on loopback to provision
+pgvector, a NOLOGIN rr_migrator role and its rr schema. Alembic uses SET LOCAL ROLE
+inside a transaction. Never give the web API the admin or migration credentials.
+
+For a managed database provision these prerequisites and a restricted researchrag
+runtime role (no ownership, superuser, BYPASSRLS or migration role membership).
+Use a separate login able to assume rr_migrator. Supply MIGRATION_DATABASE_URL
+as a secret SQLAlchemy postgresql+psycopg URL with verified TLS and run
+uv run --locked alembic upgrade head from apps/backend. Keep public read-only
+for application roles. Keep rr out of public Data API schemas.
+
+0001 checks vector availability. 0002 creates profiles, workspaces and membership.
+0003 adds collections, draft documents and links. 0004 adds explicit permissions
+and audit records. 0005 activates policies and grants. Do not route traffic to
+intermediate revisions. Rolling back 0005 revokes runtime access. Earlier
+downgrades drop tables. Back up first and prefer a forward fix for live data.
+The test runner rehearses 0004 -> 0005 -> 0004 -> 0005 with an existing profile.
+
+Security contract
+
+Only trusted backend code may choose rr.actor and rr.workspace. PostgreSQL
+custom settings are writable by a holder of the application credentials.
+Never expose SQL execution or accept an actor from a request. Resolve the verified
+The verified subject and session are resolved through rr.resolve_actor (0006).
+Migration 0007 scopes workspace discovery to the current verified actor.
+Use one transaction per scope. Commit and rollback discard the local settings.
+
+Table owners bypass RLS by design for fixed-search-path SECURITY DEFINER helpers.
+The runtime role does not own tables. Workspace creation uses a preallocated UUID
+as scope and an INSERT without RETURNING. A trigger adds the sole protected owner.
+Revoke membership by setting status to revoked. This clears grants and retains
+creator references. Ownership transfer is deferred. Visibility changes invalidate
+document grants. Call rr.delete_doc(uuid) and rr.delete_workspace(uuid) for soft
+deletion. Audit rows are append-only to the runtime login. Application services
+must write events inside the transaction, before revoking their own access.
