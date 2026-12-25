@@ -65,7 +65,7 @@ def main(role):
             user=role + ".anxxbgbsbftrmpxxthho",
             password=password,
             sslmode="verify-full",
-            sslrootcert="/etc/ssl/certs/ca-certificates.crt",
+            sslrootcert="apps/backend/src/researchrag/supabase-root-2021.crt",
             connect_timeout=12,
             prepare_threshold=None,
         ) as db:

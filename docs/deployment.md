@@ -96,3 +96,9 @@ Each step gets only its own password. The script checks TLS identity, PostgreSQL
 privileges, pgvector and the private session predicate in read-only transactions.
 No schema is applied. Remove the two temporary secrets after verification.
 The separate ResearchRAG release workflow can deploy production services.
+
+The session pooler check uses verify-full and the public Supabase Root 2021 CA
+from [Supabase CLI v2.39.2](https://github.com/supabase/cli/blob/v2.39.2/internal/db/diff/templates/prod-ca-2021.crt).
+Its SHA-256 fingerprint is
+`807025AD50D4ED219D2C9C7D299C004F824EB00CF7F65AFEF607D07B72E6CAFA`.
+Check the dashboard certificate before rotation or expiry on 26 April 2031.
