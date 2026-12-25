@@ -56,6 +56,7 @@ def main(role):
     password = os.environ.pop("DB_PASSWORD", "")
     if not password:
         raise SystemExit(f"Missing environment secret for {role}")
+    stage = "connection"
     try:
         with psycopg.connect(
             host="aws-0-eu-west-1.pooler.supabase.com",
@@ -68,13 +69,38 @@ def main(role):
             connect_timeout=12,
             prepare_threshold=None,
         ) as db:
+            stage = "permissions"
             check(db, role)
     except psycopg.Error as exc:
-        raise SystemExit(
-            f"{role} failed ({type(exc).__name__}, SQLSTATE {exc.sqlstate or 'unavailable'})"
-        ) from None
+        # Never log raw database errors, connection details or credentials.
+        message = str(exc).lower()
+        category = next(
+            (
+                label
+                for label in (
+                    "password authentication failed",
+                    "tenant or user not found",
+                    "certificate verify failed",
+                    "does not match host",
+                    "ssl error",
+                    "timeout",
+                    "connection refused",
+                    "could not translate host name",
+                    "permission denied",
+                    "does not exist",
+                    "circuit breaker",
+                )
+                if label in message
+            ),
+            type(exc).__name__,
+        )
+        raise SystemExit(f"{role} {stage} failed ({category})") from None
     print(f"{role} PASS")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    try:
+        main(sys.argv[1])
+    except SystemExit as failure:
+        print(f"::error::{failure}")
+        raise
