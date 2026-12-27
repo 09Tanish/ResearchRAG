@@ -20,6 +20,7 @@ Keep local secrets out of version control and browser bundles.
 
 ## Verification
 
+`make ci-full` runs everything that GitHub runs: [testing on your own machine](docs/LOCAL_TESTING.md).
 Run `make check` for linting, Python formatting checks, strict types, pytest, Vitest
 and a production Next.js build. Individual targets are `lint`, `typecheck`, `test` and `build`.
 After building, run `pnpm -C apps/web start` with the dev server stopped.
