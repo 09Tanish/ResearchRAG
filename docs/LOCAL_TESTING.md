@@ -27,7 +27,7 @@ One change: a newer commit of a pull request stops the older run. Runs of `main`
 **Still needs a check there:** one run of the changed workflow for a pull request. **Not yet run on GitHub.**
 
 ## Results of 27 December 2026
-On a Linux machine, commit `b1a7cf0` with these files added. `make ci-full` ended without an error:
+On a Linux machine, commit `a60f6a0`: `main` of 27 December (`20ce6e1`) with these files. `make ci-full` ended without an error:
 
 | Check | Result |
 | --- | --- |
