@@ -5,8 +5,8 @@ from sqlalchemy import create_engine
 
 from researchrag.db.models import Base
 
-engine = create_engine(os.environ["MIGRATION_DATABASE_URL"], hide_parameters=True)
-with engine.begin() as conn:
+
+def run(conn):
     conn.exec_driver_sql("SET LOCAL ROLE rr_migrator")
     context.configure(
         connection=conn,
@@ -17,3 +17,12 @@ with engine.begin() as conn:
     )
     with context.begin_transaction():
         context.run_migrations()
+
+
+connection = context.config.attributes.get("connection")
+if connection is None:
+    engine = create_engine(os.environ["MIGRATION_DATABASE_URL"], hide_parameters=True)
+    with engine.begin() as conn:
+        run(conn)
+else:
+    run(connection)

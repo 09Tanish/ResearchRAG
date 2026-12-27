@@ -12,7 +12,7 @@ run_scan() {
     --no-banner --redact=100 --exit-code 21
 }
 # Check detection and distinguish a finding from a broken scanner.
-python3 -c 'import secrets; print("api_key =", secrets.token_urlsafe(36))' > "$scratch/tree/fixture.txt"
+python3 -c 'import string; print("api_key =", string.ascii_letters[::2] + string.digits)' > "$scratch/tree/fixture.txt"
 status=0
 run_scan >"$scratch/probe.log" 2>&1 || status=$?
 if [[ $status != 21 ]]; then

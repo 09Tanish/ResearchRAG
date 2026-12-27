@@ -102,3 +102,23 @@ from [Supabase CLI v2.39.2](https://github.com/supabase/cli/blob/v2.39.2/interna
 Its SHA-256 fingerprint is
 `807025AD50D4ED219D2C9C7D299C004F824EB00CF7F65AFEF607D07B72E6CAFA`.
 Check the dashboard certificate before rotation or expiry on 26 April 2031.
+
+## Initial installation at revision 0010
+
+Run **Install Supabase schema 0010** manually on main with the same two
+supabase-check secrets before retiring them. Restrict that environment to main.
+This workflow targets the configured Ireland pooler and never calls Render or Vercel.
+Both read-only role checks must pass. An unversioned rr schema must be empty.
+Alembic runs inside one transaction with a migration lock. The job verifies the
+revision, table ownership, policies, RLS and invalid session rejection before
+commit and again through a new transaction. An existing revision 0010 is
+verified without replaying migrations. Other versioned states stop for review.
+
+The next step uses two randomly generated synthetic rr.users profiles visible
+to the separate runtime connection. It never creates Supabase Auth accounts.
+Workspace and document writes roll back. The release role deletes only the
+two matching profile ID and subject pairs and checks cleanup. If the runner
+is forcibly terminated after profile creation, inspect orphaned profiles
+named "isolation probe" before retrying. Do not delete by display name.
+A failed runtime check after commit leaves the schema installed. Stop before
+deployment and investigate. Run the login and isolation checks again after fixes.
