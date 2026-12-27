@@ -1,0 +1,41 @@
+name: Install Supabase schema 0010
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  install:
+    if: github.ref == 'refs/heads/main' && github.repository == '09Tanish/ResearchRAG'
+    runs-on: ubuntu-24.04
+    environment: supabase-check
+    concurrency: production
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - name: Install locked backend dependencies and inspect migration head
+        working-directory: apps/backend
+        run: |
+          python -m pip install uv==0.13.9
+          uv sync --locked --no-dev
+          .venv/bin/alembic heads
+      - name: Verify runtime login and isolation
+        env:
+          DB_PASSWORD: ${{ secrets.RR_RUNTIME_PASSWORD }}
+        run: apps/backend/.venv/bin/python -I scripts/check_supabase.py researchrag
+      - name: Verify release login and migration prerequisites
+        env:
+          DB_PASSWORD: ${{ secrets.RR_RELEASE_PASSWORD }}
+        run: apps/backend/.venv/bin/python -I scripts/check_supabase.py rr_release
+      - name: Apply 0001 through 0010 and confirm all eight application tables have RLS
+        env:
+          RR_RELEASE_PASSWORD: ${{ secrets.RR_RELEASE_PASSWORD }}
+        run: apps/backend/.venv/bin/python -I scripts/migrate_supabase.py apply
+      - name: Verify active RLS, bidirectional tenant isolation and cleanup
+        env:
+          RR_RUNTIME_PASSWORD: ${{ secrets.RR_RUNTIME_PASSWORD }}
+          RR_RELEASE_PASSWORD: ${{ secrets.RR_RELEASE_PASSWORD }}
+        run: apps/backend/.venv/bin/python -I scripts/migrate_supabase.py verify
