@@ -103,15 +103,15 @@ Its SHA-256 fingerprint is
 `807025AD50D4ED219D2C9C7D299C004F824EB00CF7F65AFEF607D07B72E6CAFA`.
 Check the dashboard certificate before rotation or expiry on 26 April 2031.
 
-## Initial installation at revision 0010
+## Installation through revision 0011
 
-Run **Install Supabase schema 0010** manually on main with the same two
+Run **Install Supabase schema 0011** manually on main with the same two
 supabase-check secrets before retiring them. Restrict that environment to main.
 This workflow targets the configured Ireland pooler and never calls Render or Vercel.
 Both read-only role checks must pass. An unversioned rr schema must be empty.
 Alembic runs inside one transaction with a migration lock. The job verifies the
 revision, table ownership, policies, RLS and invalid session rejection before
-commit and again through a new transaction. An existing revision 0010 is
+commit and again through a new transaction. Revision 0010 upgrades to 0011. Revision 0011 is
 verified without replaying migrations. Other versioned states stop for review.
 
 The next step uses two randomly generated synthetic rr.users profiles visible

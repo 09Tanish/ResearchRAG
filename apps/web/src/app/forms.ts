@@ -1,6 +1,6 @@
-const limit = 16 * 1024;
 
-export async function readForm(req: Request, origin: string, secure: boolean) {
+
+export async function readForm(req: Request, origin: string, secure: boolean, limit = 16 * 1024) {
   if (process.env.NODE_ENV === "production" && !secure) {
     return new Response(null, { status: 503 });
   }

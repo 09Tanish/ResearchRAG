@@ -24,7 +24,7 @@ export function Home({ mode = "login", error, reset }: { mode?: keyof typeof lab
           {reset && <p>Password changed. Sign in again.</p>}
           {code && <p>Enter your email and the six-digit code sent to it.</p>}
           <label>Email<input name="email" type="email" autoComplete="email" required /></label>
-          {code && <label>Verification code<input name="code" inputMode="numeric" pattern="[0-9]{6}" autoComplete="one-time-code" required /></label>}
+          {code && <label>Verification code<input name="code" inputMode="numeric" pattern="[0-9]{6,10}" autoComplete="one-time-code" required /></label>}
           {mode !== "recover" && mode !== "verify" && <label>{mode === "login" ? "Password" : "New password (12+ characters)"}<input name="password" type="password" minLength={mode === "login" ? 1 : 12} autoComplete={mode === "login" ? "current-password" : "new-password"} required /></label>}
           <button name="action" value={mode}>{labels[mode]}</button>
           {mode === "login" ? <nav><Link href="/?mode=signup">Create account</Link><Link href="/?mode=recover">Forgot password?</Link></nav> : <Link href="/">Back to sign in</Link>}

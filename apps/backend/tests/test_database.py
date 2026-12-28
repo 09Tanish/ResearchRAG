@@ -58,7 +58,7 @@ def test_upgrade_and_roles() -> None:
         ).fetchone() == (1,)
         assert db.execute(
             "SELECT count(*) FROM pg_class WHERE relnamespace='rr'::regnamespace AND relkind='r' AND relrowsecurity AND relowner='rr_migrator'::regrole"
-        ).fetchone() == (8,)
+        ).fetchone() == (9,)
     with psycopg.connect(os.environ["RR_TEST_APP"]) as db:
         assert db.execute(
             "SELECT rolsuper,rolbypassrls,pg_has_role('rr_migrator','member') FROM pg_roles WHERE rolname=current_user"

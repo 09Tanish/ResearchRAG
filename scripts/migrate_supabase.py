@@ -21,6 +21,7 @@ TABLES = {
     "documents",
     "document_permissions",
     "audit_logs",
+    "passages",
 }
 
 
@@ -32,7 +33,7 @@ def require(ok, label):
 def validate_schema(conn):
     require(
         conn.exec_driver_sql("SELECT version_num FROM rr.alembic_version").all()
-        == [("0010",)],
+        == [("0011",)],
         "Unexpected revision",
     )
     rows = conn.exec_driver_sql("""
@@ -73,9 +74,12 @@ def migrate(url):
             """).scalar_one(),
                 "Unversioned schema contains objects",
             )
-            cfg = Config(str(BACKEND / "alembic.ini"))
-            cfg.attributes["connection"] = conn
-            command.upgrade(cfg, "0010")
+        else:
+            require(conn.exec_driver_sql("SELECT version_num FROM rr.alembic_version").all()
+                    in ([("0010",)], [("0011",)]), "Unsupported starting revision")
+        cfg = Config(str(BACKEND / "alembic.ini"))
+        cfg.attributes["connection"] = conn
+        command.upgrade(cfg, "0011")
         validate_schema(conn)
     with engine.connect() as conn:
         conn.exec_driver_sql("SET LOCAL ROLE rr_migrator")
@@ -102,7 +106,7 @@ def probe(db, users):
         db.execute(
             "SELECT count(*) FROM pg_class WHERE relnamespace='rr'::regnamespace AND relkind='r' AND row_security_active(oid)"
         ).fetchone()
-        == (8,),
+        == (len(TABLES),),
         "Runtime RLS inactive",
     )
     a, b = users
@@ -117,6 +121,11 @@ def probe(db, users):
             "INSERT INTO rr.documents(workspace_id,created_by,title,visibility) VALUES(%s,%s,'probe','workspace')",
             (workspace, actor),
         )
+        db.execute("""
+            INSERT INTO rr.passages(workspace_id,document_id,revision,position,content,model,embedding)
+            SELECT workspace_id,id,1,0,'probe','probe',array_fill(1::real,ARRAY[384])::vector
+            FROM rr.documents WHERE workspace_id=%s
+        """, (workspace,))
     for actor, own, other in [(a, w, z), (b, z, w)]:
         bind(db, actor, own)
         require(
@@ -131,8 +140,10 @@ def probe(db, users):
             db.execute("SELECT id FROM rr.my_workspaces()").fetchall() == [(own,)],
             "Workspace listing mismatch",
         )
+        require(db.execute("SELECT workspace_id FROM rr.passages WHERE workspace_id IN (%s,%s)", (w,z)).fetchall()
+                == [(own,)], "Passage visibility mismatch")
         bind(db, actor, other)
-        for table in ("workspaces", "workspace_members", "documents"):
+        for table in ("workspaces", "workspace_members", "documents", "passages"):
             key = "id" if table == "workspaces" else "workspace_id"
             require(
                 db.execute(

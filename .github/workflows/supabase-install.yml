@@ -1,4 +1,4 @@
-name: Install Supabase schema 0010
+name: Install Supabase schema 0011
 on: workflow_dispatch
 permissions:
   contents: read
@@ -30,7 +30,7 @@ jobs:
         env:
           DB_PASSWORD: ${{ secrets.RR_RELEASE_PASSWORD }}
         run: apps/backend/.venv/bin/python -I scripts/check_supabase.py rr_release
-      - name: Apply 0001 through 0010 and confirm all eight application tables have RLS
+      - name: Apply 0001 through 0011 and confirm all nine application tables have RLS
         env:
           RR_RELEASE_PASSWORD: ${{ secrets.RR_RELEASE_PASSWORD }}
         run: apps/backend/.venv/bin/python -I scripts/migrate_supabase.py apply

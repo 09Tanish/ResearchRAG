@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from researchrag.modules.identity.router import SessionProvider
 from researchrag.modules.workspaces.service import Workspaces
 
+from .retrieval import Citation, Question, Result, Source, ask, passage, publish
 from .schemas import (
     Collection,
     CollectionInput,
@@ -116,5 +117,17 @@ def library_router(authenticated: SessionProvider) -> APIRouter:
     @router.delete("/documents/{did}/permissions/{uid}", status_code=204)
     async def revoke(did: UUID, uid: UUID, service: Scoped) -> None:
         await service.grant(did, uid, None)
+
+    @router.put("/documents/{did}/content")
+    async def index_content(did: UUID, body: Source, service: Scoped) -> dict[str, int]:
+        return await publish(service, did, body)
+
+    @router.post("/ask")
+    async def answer(body: Question, service: Scoped) -> Result:
+        return await ask(service, body)
+
+    @router.get("/documents/{did}/sources/{rev}/{pos}")
+    async def source(did: UUID, rev: int, pos: int, service: Scoped) -> Citation:
+        return await passage(service, did, rev, pos)
 
     return router

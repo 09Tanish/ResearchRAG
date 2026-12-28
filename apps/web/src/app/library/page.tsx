@@ -1,3 +1,4 @@
+import { Evidence } from "./evidence";
 import { workspaceContext } from "../context";
 import { Shell } from "../../components/shell";
 import { request, type Member } from "../account/data";
@@ -63,6 +64,7 @@ export default async function Library({ searchParams }: {searchParams: Promise<Q
     <section>
       <small>{doc ? "Document details" : "Knowledge base"}</small>
       <h1>Document library</h1>
+      {!doc && <Evidence key={wid} workspace={wid}/> }
       {params.error && <p role="alert">Change could not be confirmed. Check access and refresh before retrying.</p>}
       <div className="spaces">
         <aside className="panel">
@@ -87,6 +89,7 @@ export default async function Library({ searchParams }: {searchParams: Promise<Q
         </aside>
         {doc ? <div className="panel">
           <small>Draft · {doc.visibility}</small><h2>{doc.title}</h2>
+          {doc.can_edit && <Evidence key={wid+doc.id} workspace={wid} documentId={doc.id}/> }
           {doc.can_edit && <form {...post}>{target}
             <label>Document title<input name="title" defaultValue={doc.title} required maxLength={250}/></label>
             <button name="action" value="title">Save title</button>

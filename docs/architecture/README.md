@@ -22,3 +22,5 @@ See [identity](identity.md) for the implemented authentication boundary.
 See [workspace management](workspaces.md) for membership policies and API contracts.
 
 See [library management](library.md) for draft access, sharing and collection contracts.
+
+See [evidence retrieval](retrieval.md) for indexing, ranking and citations.

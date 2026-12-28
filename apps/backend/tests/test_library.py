@@ -262,3 +262,50 @@ async def test_owner_elsewhere_remains_viewer(suite: Suite) -> None:
     assert (
         await client.get(own + "/documents/" + res.json()["id"], headers=headers)
     ).status_code == 200
+
+
+async def test_evidence(suite: Suite) -> None:
+    client, accounts = suite
+    owner, _, editor, viewer = accounts
+    w = await setup(client, accounts)
+    second = await create(client, owner)
+    res = await client.post(
+        w + "/documents", headers=owner[1], json={"title": "Survey"}
+    )
+    doc = "/documents/" + res.json()["id"]
+    source = {"content": "A sample. Cobalt absorbs radiation."}
+    question = {"question": "What absorbs radiation?"}
+    for user in (viewer, editor):
+        assert (
+            await client.put(w + doc + "/content", headers=user[1], json=source)
+        ).status_code == 404
+    assert (
+        await client.put(w + doc + "/content", headers=owner[1], json=source)
+    ).json() == {"revision": 1, "passages": 1}
+    for path, user in ((w, viewer), (second, owner)):
+        assert (
+            await client.post(path + "/ask", headers=user[1], json=question)
+        ).json()["citations"] == []
+        assert (
+            await client.get(path + doc + "/sources/1/0", headers=user[1])
+        ).status_code == 404
+    await client.patch(w + doc, headers=owner[1], json={"visibility": "workspace"})
+    assert (
+        await client.put(w + doc + "/content", headers=viewer[1], json=source)
+    ).status_code == 403
+    result = (await client.post(w + "/ask", headers=viewer[1], json=question)).json()
+    assert result["answer"] == "Cobalt absorbs radiation. [1]"
+    assert result["citations"][0]["content"] == source["content"]
+    await client.put(
+        w + doc + "/content", headers=owner[1], json={"content": "Superseded."}
+    )
+    assert (await client.post(w + "/ask", headers=viewer[1], json=question)).json()[
+        "citations"
+    ] == []
+    assert (
+        await client.get(w + doc + "/sources/1/0", headers=viewer[1])
+    ).json() == result["citations"][0]
+    await client.delete(w + doc, headers=owner[1])
+    assert (
+        await client.get(w + doc + "/sources/1/0", headers=viewer[1])
+    ).status_code == 404
