@@ -1,0 +1,41 @@
+name: Verify Supabase Auth
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        type: choice
+        required: true
+        default: check
+        options: [check, signup, confirm, reset]
+concurrency: supabase-auth-verification
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main' && github.repository == '09Tanish/ResearchRAG'
+    runs-on: ubuntu-24.04
+    environment: supabase-check
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - name: Install locked backend dependencies and inspect migration head
+        id: install
+        working-directory: apps/backend
+        run: |
+          python -m pip install uv==0.13.9
+          uv sync --locked --no-dev
+          .venv/bin/alembic heads
+      - name: Verify selected authentication stage
+        env:
+          PHASE: ${{ inputs.phase }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          RR_TEST_EMAIL: ${{ secrets.RR_TEST_EMAIL }}
+          RR_TEST_PASSWORD: ${{ secrets.RR_TEST_PASSWORD }}
+          RR_TEST_OTP: ${{ secrets.RR_TEST_OTP }}
+          RR_RUNTIME_PASSWORD: ${{ secrets.RR_RUNTIME_PASSWORD }}
+        run: apps/backend/.venv/bin/python scripts/auth_stages.py

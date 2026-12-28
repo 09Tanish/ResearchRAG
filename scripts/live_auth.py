@@ -16,7 +16,7 @@ from researchrag.modules.identity.router import verify
 ISSUER = "https://anxxbgbsbftrmpxxthho.supabase.co/auth/v1"
 
 
-def run(auth, db, email, code):
+def run(auth, db, email, code, *, phase="all", password=None):
     def post(path, **body):
         return auth.post(path, json=body).raise_for_status().json()
 
@@ -61,27 +61,42 @@ def run(auth, db, email, code):
         require(not active(sid), "Revoked session still accepted")
 
     login = "/token?grant_type=password"
-    password = secrets.token_urlsafe(36) + "Aa1!"
-    created = post("/signup", email=email, password=password)
-    require(
-        "access_token" not in created and created.get("identities"),
-        "Use a fresh mailbox with confirmation enabled",
-    )
-    subject = UUID(created["id"])
-    confirmed = post("/verify", email=email, type="signup", token=code("Signup OTP: "))
-    headers, sid = session(confirmed)
-    try:
-        refreshed = post(
-            "/token?grant_type=refresh_token", refresh_token=confirmed["refresh_token"]
+    password = password or secrets.token_urlsafe(36) + "Aa1!"
+    if phase in ("all", "signup"):
+        created = post("/signup", email=email, password=password)
+        require(
+            "access_token" not in created and created.get("identities"),
+            "Use a fresh mailbox with confirmation enabled",
         )
-        require(session(refreshed)[1] == sid, "Session changed on refresh")
-        headers = {"Authorization": "Bearer " + refreshed["access_token"]}
-    finally:
-        logout(headers, sid)
-    print("Confirmation, JWT validation, refresh and revocation passed.")
-    logout(*session(post(login, email=email, password=password)))
-    time.sleep(61)
-    auth.post("/recover", json={"email": email}).raise_for_status()
+        subject = UUID(created["id"])
+        if phase == "signup":
+            return
+    if phase in ("all", "confirm"):
+        confirmed = post(
+            "/verify", email=email, type="signup", token=code("Signup OTP: ")
+        )
+        if phase == "confirm":
+            subject = UUID(confirmed["user"]["id"])
+        headers, sid = session(confirmed)
+        try:
+            refreshed = post(
+                "/token?grant_type=refresh_token",
+                refresh_token=confirmed["refresh_token"],
+            )
+            require(session(refreshed)[1] == sid, "Session changed on refresh")
+            headers = {"Authorization": "Bearer " + refreshed["access_token"]}
+        finally:
+            logout(headers, sid)
+        print("Confirmation, JWT validation, refresh and revocation passed.")
+        logout(*session(post(login, email=email, password=password)))
+        time.sleep(61)
+        auth.post("/recover", json={"email": email}).raise_for_status()
+        if phase == "confirm":
+            return
+    if phase == "reset":
+        previous = post(login, email=email, password=password)
+        subject = UUID(previous["user"]["id"])
+        logout(*session(previous))
     recovery = post(
         "/verify", email=email, type="recovery", token=code("Recovery OTP: ")
     )

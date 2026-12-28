@@ -139,3 +139,20 @@ predicate before and after logout, rolling back profile writes. Enter values
 only at the local prompts. Never share credentials or codes in chat. Remove the
 test account in Supabase Auth after the test, including on failure. A successful
 public-key check alone does not authorize a release.
+
+### Staged Auth verification in Actions
+
+Restrict the supabase-check environment to main and use the manual Verify
+Supabase Auth workflow on main. Keep RR_RUNTIME_PASSWORD in that environment.
+Set SUPABASE_PUBLISHABLE_KEY, RR_TEST_EMAIL (a fresh, authorized test inbox)
+and RR_TEST_PASSWORD (unique random 24+ characters). Use only environment
+secrets, never workflow inputs, for these values and the short-lived codes.
+
+1. Run check to validate configuration without sending email.
+2. Run signup once. Save the emailed numeric code as RR_TEST_OTP.
+3. Run confirm. After confirmation, refresh, logout and sign-in checks, this
+   requests the recovery email. Replace RR_TEST_OTP with its code.
+4. Run reset to check the original login, recovery, password change, old
+   password rejection and session revocation. The new password is discarded.
+5. Delete the test user in Supabase and remove the temporary secrets.
+   If a stage fails, inspect the Auth logs before repeating an email request.
