@@ -31,3 +31,6 @@ jobs:
         env:
           DB_PASSWORD: ${{ secrets.RR_RELEASE_PASSWORD }}
         run: apps/backend/.venv/bin/python -I scripts/check_supabase.py rr_release
+      - name: Validate Supabase public signing keys
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: apps/backend/.venv/bin/python -I scripts/check_jwks.py
