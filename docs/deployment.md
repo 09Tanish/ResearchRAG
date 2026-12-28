@@ -122,3 +122,20 @@ is forcibly terminated after profile creation, inspect orphaned profiles
 named "isolation probe" before retrying. Do not delete by display name.
 A failed runtime check after commit leaves the schema installed. Stop before
 deployment and investigate. Run the login and isolation checks again after fixes.
+
+## Verify authentication before Render
+
+The Verify Supabase logins workflow validates the public JWKS and displays the
+PEM in its summary. Check the active key in Supabase before configuring the API.
+For an end-to-end check, use a fresh team mailbox, enable confirmation, and set
+both email templates to include the numeric OTP. Run in a private terminal from
+the repository root with uv installed.
+
+    uv run --project apps/backend --locked python scripts/live_auth.py
+
+This creates one test user, sends two emails, waits one minute between flows
+and verifies tokens with the same code as the API. It checks the live session
+predicate before and after logout, rolling back profile writes. Enter values
+only at the local prompts. Never share credentials or codes in chat. Remove the
+test account in Supabase Auth after the test, including on failure. A successful
+public-key check alone does not authorize a release.

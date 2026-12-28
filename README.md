@@ -1,7 +1,7 @@
 # ResearchRAG
 
-ResearchRAG will help teams search private documents and verify answers against cited passages.
-Phase 1 includes a permission-aware dashboard, workspace settings, profiles and a library of document drafts.
+ResearchRAG helps teams search private documents and verify answers against cited passages.
+Phase 1 includes a permission-aware dashboard, workspace settings, profiles and a library with versioned [evidence retrieval](docs/architecture/retrieval.md).
 
 ## Host-only development
 

@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { importText } from "./import-text";
+import { useState, useSyncExternalStore } from "react";
 
+const subscribe = () => () => {};
 type Hit = {document_id:string; title:string; revision:number; position:number; content:string};
 export function Evidence({workspace, documentId}:{workspace:string; documentId?:string}) {
+  const ready = useSyncExternalStore(subscribe, () => true, () => false);
   const [text,setText] = useState("");
   const [message,setMessage] = useState("");
   const [busy,setBusy] = useState(false);
@@ -25,21 +28,20 @@ export function Evidence({workspace, documentId}:{workspace:string; documentId?:
         setMessage("Could not confirm the result. Check access, text length and connectivity.");
       } finally {setBusy(false);}
     }}>
-      {documentId && <label>Import plain text or Markdown
-        <input type="file" accept=".txt,.md" disabled={busy} onChange={async e=>{
+      {documentId && <label>Import PDF, plain text or Markdown
+        <input type="file" accept=".txt,.md,.pdf" disabled={!ready || busy} onChange={async e=>{
           const file=e.target.files?.[0];
           if (!file) return;
-          setText(""); setMessage("");
+          setText(""); setMessage(""); setBusy(true);
           try {
-            if (file.size>48000) throw Error();
-            const value=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+            const value=await importText(file);
             if(value.length>12000 || value.includes("\0")) throw Error();
             setText(value);
-          } catch {setMessage("Choose UTF-8 text up to 12,000 characters.");}
+          } catch {setMessage("Choose UTF-8 text or a searchable PDF up to 5 MB and 40 pages. Text must fit 12,000 characters.");} finally {setBusy(false);}
         }}/>
       </label>}
       <label>{documentId ? "New revision (up to 12,000 characters)" : "Question"}
-        <textarea required disabled={busy} rows={documentId ? 6 : 2} maxLength={documentId ? 12000 : 400}
+        <textarea required disabled={!ready || busy} rows={documentId ? 6 : 2} maxLength={documentId ? 12000 : 400}
           value={text} onChange={e=>setText(e.target.value)} />
       </label>
       <button disabled={busy || !text.trim()}>{busy ? "Working…" : documentId ? "Index revision" : "Find evidence"}</button>

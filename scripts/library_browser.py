@@ -24,7 +24,15 @@ with sync_playwright() as driver:
     owner.locator("button[value=link]").click()
     detail = owner.url
     expect(owner.locator("button[value=unlink]")).to_be_visible()
-    owner.get_by_label("New revision", exact=False).fill("Cobalt absorbs radiation.")
+    fixture = browser.new_page()
+    fixture.set_content("<p>Cobalt absorbs radiation.</p>")
+    sample = fixture.pdf()
+    fixture.close()
+    expect(owner.get_by_label("Import PDF", exact=False)).to_be_enabled()
+    owner.get_by_label("Import PDF", exact=False).set_input_files(
+        {"name":"sample.pdf", "mimeType":"application/pdf", "buffer":sample})
+    expect(owner.get_by_label("New revision", exact=False)).to_have_value(
+        "[Page 1]\nCobalt absorbs radiation.", timeout=30000)
     owner.get_by_role("button", name="Index revision").click()
     expect(owner.get_by_text("Indexed revision", exact=False)).to_be_visible(timeout=15000)
     owner.goto(library)

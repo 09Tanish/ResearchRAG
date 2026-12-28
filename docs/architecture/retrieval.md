@@ -1,7 +1,8 @@
 # Evidence retrieval
 
-Open a library document with edit access. Import UTF-8 .txt or .md or paste up to
+Open a library document with edit access. Import a text-based PDF (up to 5 MiB and 40 pages), UTF-8 .txt or .md, or paste up to
 12,000 characters. Indexing publishes the whole revision in one transaction.
+PDF.js extracts text in the browser and adds page markers. Review reading order before indexing. Files with textless pages are rejected. The database stores the edited text in overlapping passages, without the original file.
 Return to the library to ask a question across visible documents. Expand a
 citation to read the exact excerpt. Each revision remains readable under
 current document permissions until the document becomes inaccessible.
@@ -27,7 +28,7 @@ OpenAI. text-embedding-3-small returns 384 dimensions. gpt-4o-mini may select a
 passage or abstain. It cannot write the quote. Reindex after switching models.
 Older vectors are excluded from cosine ranking across model boundaries.
 
-This path targets small libraries. No PDF, OCR, durable file store or worker is
+This path targets small libraries. No OCR, durable file store or worker is
 configured. Indexing and questions use the existing workspace write lock, so
 slow providers can delay edits. Revisions consume storage even after soft
 deletion. Plan retention and asynchronous processing before larger deployments.

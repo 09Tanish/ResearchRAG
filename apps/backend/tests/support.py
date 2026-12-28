@@ -22,6 +22,7 @@ type Suite = tuple[AsyncClient, list[Account]]
 
 @pytest.fixture
 async def suite(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Suite]:
+    monkeypatch.delenv("RR_OPENAI_KEY", raising=False)
     key = secrets.token_hex(32)
     issuer = "https://identity.example"
     monkeypatch.setenv("RESEARCHRAG_ENVIRONMENT", "test")
